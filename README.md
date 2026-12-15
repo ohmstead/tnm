@@ -3,7 +3,7 @@
 A free web app for learning how head and neck cancers are staged under the
 American Joint Committee on Cancer (AJCC) system.
 
-**Open the app: <https://ohmstead.github.io/tnm/>**
+**Open the app: <https://hn-tnm.com/>**
 
 **Last updated:** 15 December 2026<br>
 **AJCC guidelines last checked:** 15 December 2026 (checked monthly)

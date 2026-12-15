@@ -46,7 +46,7 @@ CI runs both and blocks deployment on failure, including a check that
 
 ## Hosting
 
-GitHub Pages at <https://ohmstead.github.io/tnm/>, deployed by
+GitHub Pages at <https://hn-tnm.com/>, deployed by
 `.github/workflows/deploy.yml` on every push to `main` once the audit passes.
 The whole repository is published, so anything committed is public, including
 files no page links to.
