@@ -138,7 +138,7 @@ for (const site of SITES) {
         }
         w();
         if (leaf.kind === 'derived') {
-          w('<details><summary>Questions asked to derive this category</summary>');
+          w('<details><summary>Findings these categories are built from (used by the audit, not asked in the app)</summary>');
           w();
           for (const step of leaf.steps) {
             w(`- **${step.prompt}** (\`${step.id}\`)${step.skipWhen ? ` — skipped when ${JSON.stringify(step.skipWhen)}` : ''}`);
@@ -195,25 +195,37 @@ for (const site of SITES) {
     w();
   }
 
-  // Survival sourcing.
-  for (const basis of basesFor(site)) {
-    const s = survivalFor(site.id, basis);
-    if (!s) continue;
-    if (basis !== basesFor(site)[0] && s === survivalFor(site.id, basesFor(site)[0])) continue;
+  // Survival sourcing. Histology can select a different entry (thyroid).
+  const pres = [{}];
+  for (const q of site.preQuestions || []) for (const o of q.options) pres.push({ [q.id]: o.value });
+  const entries = new Set(
+    basesFor(site).flatMap((b) => pres.map((p) => survivalFor(site.id, b, p))).filter(Boolean)
+  );
+  for (const s of entries) {
+    const unit = s.by === 'T' ? 'T category' : 'Stage';
     w(`### Survival figure — ${s.key}`);
     w();
-    w(`- **Endpoint:** ${s.endpoint}${s.cohort ? ` (${s.cohort})` : ''}`);
+    w(`- **Shown in the app:** ${s.bundled ? `yes, \`assets/survival/${s.key}.png\`` : 'no, linked only'}`);
+    w(`- **Endpoint:** ${s.endpoint} (${s.cohort})`);
+    if (s.edition) w(`- **Staged with:** ${s.edition}`);
     w(`- **Figure:** ${s.figure}`);
     w(`- **Citation:** ${s.citation}`);
     w(`- **Source:** <${s.url}>`);
-    if (s.paperFile) w(`- **Paper (local copy):** \`${s.paperFile}\``);
-    w(`- **Image file expected at:** \`assets/survival/${s.key}.png\``);
-    if (Object.keys(s.stages).length) {
-      w(`- **Published estimates:** ${Object.entries(s.stages).map(([k, v]) => `${k}: ${v}`).join('; ')}`);
-    }
-    if (s.stagesNote) w(`- **Note:** ${s.stagesNote}`);
+    if (s.licence) w(`- **Licence:** ${s.licence.name}, cropped`);
+    if (s.paperFile) w(`- **Paper (local copy, not in the repository):** \`${s.paperFile}\``);
     if (s.note) w(`- **Note:** ${s.note}`);
-    if (s.pending) w(`- **Outstanding:** ${s.pending}`);
+    if (s.stagesSource) w(`- **Estimates from:** ${s.stagesSource}`);
+    w();
+    w(`| ${unit} | Curve in the figure | Published estimate | Other source |`);
+    w('|---|---|---|---|');
+    for (const code of [...Object.keys(s.curves), ...Object.keys(s.gaps)]) {
+      const l = s.gapLinks?.[code];
+      w(
+        `| ${code} | ${s.curves[code] ?? `**None.** ${s.gaps[code]}`} | ${s.stages?.[code] ?? '—'} | ${
+          l ? `[${l.text}](${l.url})` : '—'
+        } |`
+      );
+    }
     w();
   }
 

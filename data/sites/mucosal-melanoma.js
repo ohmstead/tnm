@@ -1,6 +1,6 @@
 // Mucosal melanoma of the head and neck — AJCC 8th edition (chapter 14).
 //
-// Still 8th edition as of August 2026.
+// Still 8th edition as of December 2026.
 //
 // Transcribed from slides 10 of HN_staging.pptx and cross-checked against the
 // AJCC 8th edition chapter listing. This disease is staged unlike any other

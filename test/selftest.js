@@ -2,7 +2,7 @@
 //
 //   node test/selftest.js
 //
-// Four classes of check:
+// Classes of check:
 //
 //   1. COVERAGE      For every site, every staging basis, and every reachable
 //                    combination of pre-question answers x T x N x M, exactly
@@ -19,8 +19,18 @@
 //
 //   4. CITATIONS     Every category option, derivation rule and stage rule
 //                    must carry a source. No uncited claim ships.
+//
+//   5. ANSWER LISTS  Every T, N and M question is one list of categories, each
+//                    with its description, in ascending order.
+//
+//   6. SURVIVAL      Every reachable stage has a survival curve or a stated
+//                    reason it has none, and every bundled image exists.
+//
+//   7. README        The public edition table and check date match the data.
 
-import { SITES, SITE_BY_ID } from '../data/sites.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { SITES, SITE_BY_ID, AJCC_REFERENCE } from '../data/sites.js';
+import { SURVIVAL, survivalFor, curveFor } from '../data/survival.js';
 import {
   matchingStageRules,
   axisValues,
@@ -31,9 +41,18 @@ import {
   resolveDerived,
   resolveStage,
   specBranches,
+  stepCombinations,
+  categoryOptions,
   forcedBy
 } from '../engine.js';
-import { nextQuestion, withForced, blankState, answer, choicesFor } from '../flow.js';
+import {
+  nextQuestion,
+  withForced,
+  blankState,
+  answer,
+  choicesFor,
+  crossBasis
+} from '../flow.js';
 
 let failures = 0;
 let checks = 0;
@@ -62,26 +81,6 @@ function preCombinations(preQuestions = []) {
         if (opt.redirect) continue;
         next.push({ ...combo, [q.id]: opt.value });
       }
-    }
-    combos = next;
-  }
-  return combos;
-}
-
-/** Cartesian product of the step answers of a derived axis spec. */
-function stepCombinations(steps) {
-  let combos = [{}];
-  for (const step of steps) {
-    const next = [];
-    for (const combo of combos) {
-      if (
-        step.skipWhen &&
-        Object.entries(step.skipWhen).every(([k, vals]) => vals.includes(combo[k]))
-      ) {
-        next.push(combo);
-        continue;
-      }
-      for (const opt of step.options) next.push({ ...combo, [step.id]: opt.value });
     }
     combos = next;
   }
@@ -564,6 +563,148 @@ for (const site of SITES) {
   }
 }
 console.log('  every category and stage rule carries a source');
+
+/* ------------------------------------------------------------------ *
+ * 5. Answer lists — one format everywhere
+ * ------------------------------------------------------------------ */
+
+console.log('\nAnswer lists');
+const ORDER = [
+  'T0', 'Tis', 'T1', 'T1a', 'T1b', 'T2', 'T3', 'T3a', 'T3b', 'T4', 'T4a', 'T4b',
+  'N0', 'N1', 'N1a', 'N1b', 'N2', 'N2a', 'N2b', 'N2c', 'N3', 'N3a', 'N3b',
+  'M0', 'M1', 'M1a', 'M1b'
+];
+for (const site of SITES) {
+  for (const basis of basesFor(site)) {
+    for (const axis of ['T', 'N', 'M']) {
+      for (const { spec } of specBranches(specFor(site, axis, basis))) {
+        const at = `${site.id} / ${basis} / ${axis}`;
+        const opts = categoryOptions(spec);
+        const values = opts.map((o) => o.value);
+        const ranks = values.map((v) => ORDER.indexOf(v));
+        if (ranks.includes(-1)) fail(`${at}: unexpected category in ${values.join(', ')}`);
+        else if (ranks.some((x, k) => k && x <= ranks[k - 1])) {
+          fail(`${at}: not in ascending order, or repeated — ${values.join(', ')}`);
+        } else ok();
+        if (new Set(axisValues(spec)).size !== values.length) fail(`${at}: list omits a category`);
+        for (const o of opts) {
+          if (!o.label.startsWith(o.value)) fail(`${at}: ${o.value} is not labelled with its category`);
+          if (!o.detail) fail(`${at}: ${o.value} has no description`);
+          else ok();
+        }
+      }
+    }
+  }
+}
+console.log('  every T, N and M answer is a category with its description, in ascending order');
+
+// The same findings read on the other basis. [site, state, expected "basis category stage"]
+const CROSS = [
+  ['larynx', { basis: 'clinical', pre: { subsite: 'glottis' }, T: 'T2', N: 'N3b' }, ['pathological N2a IVA'],
+    'a single ipsilateral node <=3 cm with ENE is cN3b but pN2a'],
+  ['larynx', { basis: 'pathological', pre: { subsite: 'glottis' }, T: 'T2', N: 'N2a' }, ['clinical N3b IVB'],
+    'pN2a by ENE would be cN3b if the ENE were clinically overt'],
+  ['larynx', { basis: 'clinical', pre: { subsite: 'glottis' }, T: 'T2', N: 'N1' }, [], 'cN1 and pN1 agree'],
+  ['larynx', { basis: 'clinical', pre: { subsite: 'glottis' }, T: 'T4b', N: 'N3b' }, [], 'T4b is IVB whatever N is'],
+  ['oropharynx-hpv', { basis: 'clinical', pre: {}, T: 'T2', N: 'N2' }, [], 'v9 HPV: bases are not comparable'],
+  ['salivary', { pre: {}, T: 'T2', N: 'N2' }, [], 'identical criteria']
+];
+for (const [id, c, expected, why] of CROSS) {
+  const st = { ...blankState(id), basis: c.basis, pre: c.pre, T: { _: c.T }, N: { _: c.N }, M: { _: 'M0' } };
+  const got = crossBasis(SITE_BY_ID[id], st).map((x) => `${x.basis} ${x.vals.N} ${x.stage}`);
+  if (JSON.stringify(got) !== JSON.stringify(expected)) {
+    fail(`cross-basis ${id} ${c.T} ${c.N}: got [${got}], expected [${expected}] — ${why}`);
+  } else ok();
+}
+
+// Links shared before December 2026 carried findings, not categories.
+{
+  const st = {
+    ...blankState('oral-cavity'),
+    basis: 'clinical',
+    T: { local: 'confined', size: 'le2', doi: 'gt10' },
+    N: { nodes: 'single-ipsi', size: 'le3', ene: 'no' },
+    M: { _: 'M0' }
+  };
+  const v = withForced(SITE_BY_ID['oral-cavity'], st);
+  if (nextQuestion(SITE_BY_ID['oral-cavity'], st) || v.T !== 'T2' || v.N !== 'N1') {
+    fail(`old-format link no longer resolves: ${JSON.stringify(v)}`);
+  } else ok();
+}
+
+/* ------------------------------------------------------------------ *
+ * 6. Survival coverage
+ * ------------------------------------------------------------------ */
+
+console.log('\nSurvival coverage');
+const root = new URL('../', import.meta.url);
+const usedCurves = new Map();
+for (const site of SITES) {
+  const tally = { curve: new Set(), linked: new Set(), none: new Set() };
+  for (const basis of basesFor(site)) {
+    for (const pre of preCombinations(site.preQuestions)) {
+      const entry = survivalFor(site.id, basis, pre);
+      if (!entry) {
+        fail(`${site.id} / ${basis} / ${JSON.stringify(pre)}: no survival entry`);
+        continue;
+      }
+      if (!usedCurves.has(entry)) usedCurves.set(entry, new Set());
+      const codes =
+        entry.by === 'T'
+          ? axisValues(resolveSpec(specFor(site, 'T', basis), pre))
+          : stageRulesFor(site, basis)
+              .filter((r) =>
+                Object.entries(r.when || {}).every(([k, vals]) => vals.includes(pre[k]))
+              )
+              .map((r) => r.stage);
+      for (const code of new Set(codes)) {
+        // This chapter has no N0 and only T0, so these rows of the shared table are unreachable.
+        if (site.id === 'cervical-unknown-primary' && ['0', 'I', 'II'].includes(code)) continue;
+        usedCurves.get(entry).add(code);
+        const c = curveFor(entry, code, code);
+        if (!c.label && !c.gap) fail(`${site.id} / ${basis}: ${code} has neither a curve nor a stated gap`);
+        else if (entry.curves[code] && entry.gaps[code]) fail(`${site.id}: ${code} is both a curve and a gap`);
+        else ok();
+        tally[!c.label ? 'none' : entry.bundled ? 'curve' : 'linked'].add(code);
+      }
+    }
+  }
+  const list = (x) => [...x].join(' ') || '—';
+  console.log(
+    `  ${site.id.padEnd(28)} shown: ${list(tally.curve)} | linked: ${list(tally.linked)} | none: ${list(tally.none)}`
+  );
+}
+for (const [id, e] of Object.entries(SURVIVAL)) {
+  const file = new URL(`assets/survival/${e.key}.png`, root);
+  if (e.bundled && !existsSync(file)) fail(`${id}: assets/survival/${e.key}.png is missing`);
+  if (!e.bundled && existsSync(file)) fail(`${id}: image exists but is marked as not bundled`);
+  for (const k of ['endpoint', 'cohort', 'citation', 'url', 'figure']) if (!e[k]) fail(`${id}: no ${k}`);
+  const used = usedCurves.get(e) || new Set();
+  for (const k of [...Object.keys(e.curves), ...Object.keys(e.gaps)]) {
+    if (!used.has(k)) fail(`${id}: survival entry lists ${k}, which no student can reach`);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 7. README agrees with the data
+ * ------------------------------------------------------------------ */
+
+{
+  const readme = readFileSync(new URL('README.md', root), 'utf8');
+  for (const site of SITES) {
+    const row = readme.split('\n').find((l) => l.startsWith(`| ${site.name} |`));
+    const edition = site.edition.version === 9 ? 'Version 9' : '8th edition';
+    if (!row) fail(`README: no edition row for "${site.name}"`);
+    else if (!row.includes(edition)) fail(`README: "${site.name}" should say ${edition}`);
+    else ok();
+  }
+  const [y, m, d] = AJCC_REFERENCE.checked.split('-').map(Number);
+  const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+    'September', 'October', 'November', 'December'][m - 1];
+  if (!readme.includes(`**AJCC guidelines last checked:** ${d} ${month} ${y}`)) {
+    fail(`README: "AJCC guidelines last checked" should read ${d} ${month} ${y}`);
+  } else ok();
+}
 
 /* ------------------------------------------------------------------ */
 

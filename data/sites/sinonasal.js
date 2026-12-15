@@ -1,6 +1,6 @@
 // Nasal cavity and paranasal sinuses — AJCC 8th edition (chapter 12).
 //
-// Still 8th edition as of August 2026.
+// Still 8th edition as of December 2026.
 //
 // NOT DECK-VERIFIED: HN_staging.pptx contains no sinonasal slide. T definitions
 // come from NCI PDQ Paranasal Sinus and Nasal Cavity Cancer Treatment (Health

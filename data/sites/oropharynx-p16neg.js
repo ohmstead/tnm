@@ -1,6 +1,6 @@
 // Oropharynx, p16-negative (non–HPV-associated) — AJCC 8th edition (chapter 11).
 //
-// Still 8th edition as of August 2026 (AJCC Current Staging System 2026 table,
+// Still 8th edition as of December 2026 (AJCC Current Staging System 2026 table,
 // chapter 11, edition 8). Only the p16-POSITIVE oropharynx chapter moved to
 // Version 9 — this one did not.
 //

@@ -3,6 +3,39 @@
 Every change to a staging rule belongs here, so a reviewer can see what moved
 and when. Cite the source for each change.
 
+## 2026-12-15 — AJCC check, category lists, survival curves
+
+No T, N, M or stage-group rule changed.
+
+- **AJCC check.** No head and neck, thyroid or soft tissue sarcoma chapter has
+  changed. The Version 9 protocols announced for 1 January 2027 are colon,
+  rectum, breast, conjunctival carcinoma, conjunctival melanoma and lacrimal
+  gland ([AJCC Version 9 list](https://www.facs.org/quality-programs/cancer-programs/american-joint-committee-on-cancer/version-9/)).
+- **UICC has diverged.** The UICC TNM 9th edition (2025) changes some sites AJCC
+  still stages with its 8th edition. This app follows AJCC.
+- **Category lists.** T and N are now chosen from one list of categories with
+  their descriptions at every site. Previously oral cavity, salivary, thyroid and
+  sarcoma T, and almost every N, were worked out from two or three questions.
+- **Wording.** The oral cavity T2 description was shortened to fit the list. The
+  rule and the note explaining the correction are unchanged.
+- **Clinical ENE in Version 9.** Help text for HPV-associated oropharynx and
+  salivary N now says clinically overt ENE counts as well as imaging-detected ENE
+  ([ACS, 2026 changes](https://www.facs.org/media/wlmmwiz0/ajcc-staging-insights-into-new-2026-changes-and-clarification-of-staging-issues.pdf)).
+- **Survival.** Every reachable stage now has a curve or a stated reason it has
+  none. Curves added for nine more cancers or histologies. Corrections:
+  - Oral cavity showed a figure of unknown origin under an NCDB citation.
+    Replaced with Struckmeier 2024.
+  - The HPV pathological figure had lost the first digit of its starting numbers
+    at risk (461 for 3461, 595 for 2595). Re-cropped from the paper.
+  - The cutaneous note said T4b "separates sharply". That curve is 2 tumours.
+  - Medullary and anaplastic thyroid showed differentiated thyroid survival
+    estimates. Each histology now has its own source.
+- **Salivary glands.** Figure 2D of Huang 2026 is now shown instead of linked. The
+  paper's Table 3 was checked against this app's T, N and stage-group rules and
+  agrees with all of them. Its exceptions to T4a bone invasion were added as a note.
+- **PDFs untracked.** Source papers are git-ignored and no longer deployed.
+- **Citation.** Hypopharynx: first author corrected from "Lin C" to Lin HH.
+
 ## 2026-08-12 — added soft tissue sarcoma of the head and neck (chapter 40)
 
 New site `sarcoma`, from slide 12 of `HN_staging.pptx`. No existing site changed.

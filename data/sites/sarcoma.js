@@ -1,6 +1,6 @@
 // Soft tissue sarcoma of the head and neck — AJCC 8th edition (chapter 40).
 //
-// Still 8th edition as of August 2026 (AJCC Current Staging System 2026 table,
+// Still 8th edition as of December 2026 (AJCC Current Staging System 2026 table,
 // Part IX, chapter 40, edition 8).
 //
 // Transcribed from slide 12 of HN_staging.pptx (T, N, M and grade tables) and

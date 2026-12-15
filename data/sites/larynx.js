@@ -1,6 +1,6 @@
 // Larynx — AJCC 8th edition (chapter 13).
 //
-// Still 8th edition as of August 2026 (AJCC Current Staging System 2026 table,
+// Still 8th edition as of December 2026 (AJCC Current Staging System 2026 table,
 // chapter 13, edition 8).
 //
 // T definitions transcribed from the AJCC 8th edition larynx staging form

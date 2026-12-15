@@ -1,6 +1,6 @@
 // Hypopharynx — AJCC 8th edition (chapter 11).
 //
-// Still 8th edition as of August 2026. Shares chapter 11 (and the common
+// Still 8th edition as of December 2026. Shares chapter 11 (and the common
 // nodal scheme and stage-group table) with p16-negative oropharynx, but has
 // its own T definitions.
 //
@@ -40,7 +40,7 @@ export default {
         url: 'https://acsjournals.onlinelibrary.wiley.com/doi/full/10.3322/caac.21389'
       },
       {
-        text: 'Lin C, et al. Comparing the 7th and 8th Editions of AJCC Staging System for Hypopharyngeal Cancer Undergoing Surgery. Otolaryngol Head Neck Surg. 2025.',
+        text: 'Lin HH, Chang CF, Lee TL, et al. Comparing the 7th and 8th Editions of AJCC Staging System for Hypopharyngeal Cancer Undergoing Surgery. Otolaryngol Head Neck Surg. 2025;173(4):903-910.',
         doi: '10.1002/ohn.1311',
         url: 'https://aao-hnsfjournals.onlinelibrary.wiley.com/doi/10.1002/ohn.1311'
       }

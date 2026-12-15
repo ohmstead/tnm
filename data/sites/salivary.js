@@ -46,7 +46,8 @@ export default {
         url: 'https://link.springer.com/article/10.1245/s10434-026-19350-5'
       },
       {
-        text: 'Proposed Version Nine of the AJCC and UICC TNM Classification for Salivary Gland Carcinoma.',
+        text: 'Huang SH, Cotler J, Palis B, et al. Proposed Version Nine of the AJCC and UICC TNM Classification for Salivary Gland Carcinoma. JAMA Otolaryngol Head Neck Surg. 2026;152(4):366-375.',
+        doi: '10.1001/jamaoto.2025.5396',
         pmid: '41678147',
         url: 'https://pubmed.ncbi.nlm.nih.gov/41678147/'
       }
@@ -64,6 +65,8 @@ export default {
     T: {
       shared: {
         kind: 'derived',
+        help:
+          'Gross extraparenchymal extension needs clinical or macroscopic — not microscopic — evidence of soft-tissue invasion, and applies to major glands only. Minor gland tumours are staged by size alone for T1–T3.',
         steps: [
           {
             id: 'local',
@@ -141,6 +144,8 @@ export default {
     N: {
       shared: {
         kind: 'derived',
+        help:
+          'Count abnormal nodes on imaging for clinical staging and positive nodes in the specimen for pathological staging. ENE = extranodal extension: on imaging or clinically overt for cN, on the specimen for pN.',
         steps: [
           {
             id: 'count',
@@ -270,6 +275,7 @@ export default {
     'Stage IV now means M1 and nothing else. Locally advanced M0 disease that was stage IVA or IVB in the 8th edition is stage IIIA or IIIB in Version 9 — the same patient, a dramatically different-sounding stage.',
     'The 8th edition size-based nodal subcategories (N2a/N2b/N2c, N3a/N3b) no longer exist. Nodal staging is now node count plus ENE.',
     'Gross extraparenchymal extension is a T3 criterion for major glands only. Minor gland tumours are staged by size alone across T1–T3.',
+    'Not every bone finding is T4a. Erosion of cortical bone, destruction of intrinsic sinus bone by a sinonasal primary, and a primary intraosseous (central) carcinoma do not count as bone invasion (Huang 2026, Table 3).',
     'Because cTNM and pTNM criteria are identical, this site has no clinical/pathological toggle.'
   ]
 };

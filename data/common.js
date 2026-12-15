@@ -46,6 +46,8 @@ const NODE_STEPS = [
  */
 export const HN8_CLINICAL_N = {
   kind: 'derived',
+  help:
+    'ENE = extranodal extension. Clinical ENE requires unambiguous evidence on examination — skin invasion, tethering or fixation to adjacent structures, or cranial/brachial plexus, sympathetic trunk or phrenic nerve dysfunction. Imaging alone does not qualify.',
   steps: [
     ...NODE_STEPS,
     {
@@ -114,6 +116,8 @@ export const HN8_CLINICAL_N = {
  */
 export const HN8_PATHOLOGICAL_N = {
   kind: 'derived',
+  help:
+    'ENE = extranodal extension on the specimen. It includes microscopic extension, unlike clinical ENE, which must be overt. This is the main reason pN can exceed cN for the same patient.',
   steps: [
     ...NODE_STEPS,
     {

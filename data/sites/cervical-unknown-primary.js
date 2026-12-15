@@ -1,7 +1,7 @@
 // Cervical nodes and unknown primary tumours of the head and neck
 // — AJCC 8th edition (chapter 6).
 //
-// Still 8th edition as of August 2026.
+// Still 8th edition as of December 2026.
 //
 // NOT DECK-VERIFIED: HN_staging.pptx contains no slide for this chapter.
 // Content is taken from the AJCC's own physician-to-physician 8th edition

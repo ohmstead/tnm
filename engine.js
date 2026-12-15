@@ -71,13 +71,73 @@ export function resolveStage(rules, assignment) {
  *  direct  — the user picks the category itself from a radio list. One tap.
  *            { kind:'direct', prompt, options:[{value,label,detail,source}] }
  *
- *  derived — the category is computed from 2+ simpler questions, because the
- *            AJCC criteria are composite (e.g. oral cavity T is size x depth
- *            of invasion). Keeps each screen readable instead of presenting a
- *            wall of compound criteria.
- *            { kind:'derived', steps:[{id,prompt,options:[{value,label}]}],
- *              rules:[{when:{stepId:[vals]}, value:'T1', source}] }
+ *  derived — the AJCC criteria are composite (e.g. oral cavity T is size x
+ *            depth of invasion), so they are stored decomposed: findings
+ *            (steps) and ordered rules mapping findings to a category.
+ *            { kind:'derived', help, steps:[{id,prompt,options:[{value,label}]}],
+ *              rules:[{when:{stepId:[vals]}, value:'T1', detail, source}] }
+ *
+ * The student sees the SAME screen for both: a list of categories, each next to
+ * its full AJCC description (see categoryOptions). The decomposition is not
+ * asked as questions. It is kept because it lets the audit prove that the
+ * descriptions cover every combination of findings, and because it lets the
+ * result screen work out what the same findings mean on the other staging basis.
  */
+
+/** Sort key for a category label: T0 < Tis < T1 < T1a < T1b < T2 ... */
+function categoryRank(value) {
+  const m = /^[TNMG](is|X|\d+)([a-z]?)/.exec(value);
+  if (!m) return 99;
+  const base = m[1] === 'is' ? 0.5 : m[1] === 'X' ? 90 : Number(m[1]);
+  return base + (m[2] ? (m[2].charCodeAt(0) - 96) / 100 : 0);
+}
+
+/**
+ * An axis as a list of categories with their descriptions, least to most
+ * advanced, whichever way the spec stores it. A category reached by several
+ * rules (T2 by size, or by depth) gets one entry whose `details` lists every
+ * route, so the screen shows exactly what upstages a tumour.
+ */
+export function categoryOptions(spec) {
+  if (!spec) return [];
+  if (spec.kind === 'direct') return spec.options;
+  const byValue = new Map();
+  for (const rule of spec.rules) {
+    if (!byValue.has(rule.value)) {
+      byValue.set(rule.value, { value: rule.value, label: rule.value, details: [], source: rule.source });
+    }
+    byValue.get(rule.value).details.push(rule.detail);
+  }
+  return [...byValue.values()]
+    .map((o) => ({ ...o, detail: o.details.join(' OR ') }))
+    .sort((a, b) => categoryRank(a.value) - categoryRank(b.value));
+}
+
+/** Every reachable combination of a derived spec's findings. */
+export function stepCombinations(steps) {
+  let combos = [{}];
+  for (const step of steps) {
+    combos = combos.flatMap((combo) => {
+      const skip =
+        step.skipWhen &&
+        Object.entries(step.skipWhen).every(([k, vals]) => vals.includes(combo[k]));
+      return skip ? [combo] : step.options.map((o) => ({ ...combo, [step.id]: o.value }));
+    });
+  }
+  return combos;
+}
+
+/**
+ * Read an axis answer. The category itself is stored under `_`. Links shared
+ * before December 2026 stored the individual findings instead, and still resolve.
+ */
+export function resolveAxis(spec, answers) {
+  if (!spec) return null;
+  if (answers._) return axisValues(spec).includes(answers._) ? answers._ : null;
+  if (spec.kind !== 'derived') return null;
+  const got = resolveDerived(spec, answers);
+  return got ? got.value : null;
+}
 
 /**
  * Unwrap a `variant` spec against the pre-question answers.

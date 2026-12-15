@@ -113,6 +113,8 @@ export default {
       // ---- CLINICAL N: redefined in v9 around imaging-detected ENE ----
       clinical: {
         kind: 'derived',
+        help:
+          'iENE = imaging-detected extranodal extension, which entered clinical N in Version 9. AJCC counts clinically overt ENE the same way.',
         steps: [
           {
             id: 'extent',
@@ -179,6 +181,7 @@ export default {
       // ---- PATHOLOGICAL N: entirely new count-based scheme in v9 ----
       pathological: {
         kind: 'derived',
+        help: 'pENE = extranodal extension on the specimen. Nodes are counted, not measured.',
         steps: [
           {
             id: 'count',

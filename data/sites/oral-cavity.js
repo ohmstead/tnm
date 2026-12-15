@@ -1,6 +1,6 @@
 // Lip and oral cavity — AJCC 8th edition (chapter 7).
 //
-// Still 8th edition as of August 2026 (AJCC Current Staging System 2026 table,
+// Still 8th edition as of December 2026 (AJCC Current Staging System 2026 table,
 // chapter 7, edition 8). Verified against:
 //   NCI PDQ, Lip and Oral Cavity Cancer Treatment (Health Professional),
 //   AJCC 8th edition tables
@@ -63,6 +63,8 @@ export default {
     T: {
       shared: {
         kind: 'derived',
+        help:
+          'DOI = depth of invasion, measured from the level of the adjacent normal mucosal basement membrane to the deepest point of invasion. It is not tumour thickness. Superficial erosion of bone or a tooth socket by a gingival primary alone does not qualify as T4a.',
         steps: [
           {
             id: 'local',
@@ -155,7 +157,7 @@ export default {
             when: { local: ['confined'], size: ['le2'], doi: ['gt5le10', 'gt10'] },
             value: 'T2',
             detail:
-              'Tumour ≤2 cm with DOI >5 mm. The corrected AJCC 8th edition wording places NO upper DOI bound on this clause, so a ≤2 cm tumour remains T2 however deep it invades. Some secondary sources print an obsolete capped version ("5 mm < DOI ≤ 10 mm") which would make this T3 — see the note on this site.',
+              'Tumour ≤2 cm with DOI >5 mm, however deep (the corrected AJCC wording has no upper DOI bound).',
             source: 'AJCC 8th edition (corrected), oral cavity T2; NCI PDQ'
           },
           {

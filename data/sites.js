@@ -39,5 +39,5 @@ export const SITE_BY_ID = Object.fromEntries(SITES.map((s) => [s.id, s]));
 export const AJCC_REFERENCE = {
   text: 'AJCC Current Staging System, revised 2026 — determines which chapters are 8th edition and which have moved to Version 9.',
   url: 'https://www.facs.org/media/c5ik5tkr/ajcc-current-staging-system-2026.pdf',
-  checked: '2026-08-09'
+  checked: '2026-12-15'
 };

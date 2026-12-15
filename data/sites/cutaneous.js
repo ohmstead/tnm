@@ -1,6 +1,6 @@
 // Cutaneous carcinoma of the head and neck — AJCC 8th edition (chapter 15).
 //
-// Still 8th edition as of August 2026.
+// Still 8th edition as of December 2026.
 //
 // Covers all non-melanoma skin carcinomas of the head and neck EXCEPT Merkel
 // cell carcinoma. Primary sites: skin of lip, external ear, face, scalp and

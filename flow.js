@@ -8,7 +8,12 @@
 import {
   resolveSpec,
   resolveDerived,
+  resolveStage,
+  resolveAxis,
+  categoryOptions,
+  stepCombinations,
   specFor,
+  stageRulesFor,
   basesFor,
   basisIsMeaningful,
   forcedBy
@@ -37,13 +42,30 @@ export function skipped(item, answers) {
   );
 }
 
-/** Normalise an axis spec into a list of question steps. */
-export function stepsOf(spec) {
-  if (!spec) return [];
-  if (spec.kind === 'direct') {
-    return [{ id: '_', prompt: spec.prompt, help: spec.help, options: spec.options, direct: true }];
-  }
-  return spec.steps;
+const AXIS_PROMPT = {
+  T: 'Primary tumour (T)',
+  N: 'Regional lymph nodes (N)',
+  M: 'Distant metastasis (M)'
+};
+
+/**
+ * The one question an axis asks: pick the category from a list that shows each
+ * category next to its AJCC description. Every axis of every site uses this
+ * format, so a student learns the categories themselves and can see, reading
+ * down the list, which feature moves a tumour from one to the next.
+ *
+ * Where clinical and pathological definitions differ the prompt says which set
+ * is on screen, because the two lists look alike and are not.
+ */
+export function axisQuestion(site, axis, basis, pre) {
+  const spec = resolveSpec(specFor(site, axis, basis), pre);
+  if (!spec) return null;
+  let prompt = spec.prompt || AXIS_PROMPT[axis];
+  if (basisIsMeaningful(site) && !site.axes[axis].shared) prompt += ` — ${basis}`;
+  const help =
+    spec.help ??
+    (spec.kind === 'derived' ? spec.steps.map((s) => s.help).filter(Boolean).join(' ') : undefined);
+  return { id: '_', prompt, help: help || undefined, options: categoryOptions(spec), category: true };
 }
 
 /**
@@ -64,13 +86,9 @@ export function autofill(site, st) {
     }
   }
   for (const axis of AXES) {
-    const spec = resolveSpec(specFor(site, axis, basis), next.pre);
-    if (!spec) continue;
-    for (const step of stepsOf(spec)) {
-      if (skipped(step, next[axis]) || next[axis][step.id]) continue;
-      if (step.options.length === 1) {
-        next = { ...next, [axis]: { ...next[axis], [step.id]: step.options[0].value } };
-      }
+    const step = axisQuestion(site, axis, basis, next.pre);
+    if (step && step.options.length === 1 && !next[axis]._) {
+      next = { ...next, [axis]: { _: step.options[0].value } };
     }
   }
   return next;
@@ -79,10 +97,7 @@ export function autofill(site, st) {
 /** Resolve an axis to its category value, or null if not yet fully answered. */
 export function axisValue(site, st, axis) {
   const spec = resolveSpec(specFor(site, axis, st.basis || basesFor(site)[0]), st.pre);
-  if (!spec) return null;
-  if (spec.kind === 'direct') return st[axis]._ || null;
-  const got = resolveDerived(spec, st[axis]);
-  return got ? got.value : null;
+  return resolveAxis(spec, st[axis]);
 }
 
 /**
@@ -107,13 +122,9 @@ export function nextQuestion(site, stIn) {
     if (!spec) continue;
     if (forced[axis]) continue;
 
-    for (const step of stepsOf(spec)) {
-      if (skipped(step, st[axis])) continue;
-      if (!st[axis][step.id]) return { kind: 'axis', axis, spec, step };
-    }
-
     const value = axisValue(site, st, axis);
-    if (value) Object.assign(forced, forcedBy(spec, value) || {});
+    if (!value) return { kind: 'axis', axis, spec, step: axisQuestion(site, axis, basis, st.pre) };
+    Object.assign(forced, forcedBy(spec, value) || {});
   }
 
   for (const q of postQuestions(site)) {
@@ -141,6 +152,67 @@ export function withForced(site, stIn) {
     if (v && spec) Object.assign(forced, forcedBy(spec, v) || {});
   }
   return out;
+}
+
+/**
+ * What the same findings would be called on the OTHER staging basis, when that
+ * changes the stage.
+ *
+ * The student picks a category, not individual findings, and one category can
+ * cover several sets of findings: cN3b is any node with overt ENE, but on the
+ * specimen a single ipsilateral node ≤3 cm with ENE is pN2a and the rest are
+ * pN3b. So this works out every set of findings behind the chosen category,
+ * reads each under the other basis, and returns only the readings that give a
+ * different stage. Each comes with the description that has to be true for it.
+ *
+ * Returns [] when the two bases are built from different findings (AJCC v9
+ * HPV-associated oropharynx: imaging ENE and laterality against a node count),
+ * because those are not comparable and a comparison would mislead.
+ */
+export function crossBasis(site, stIn) {
+  if (!basisIsMeaningful(site) || basesFor(site).length !== 2) return [];
+  const st = autofill(site, stIn);
+  const basis = st.basis || basesFor(site)[0];
+  const other = basis === 'clinical' ? 'pathological' : 'clinical';
+  const vals = withForced(site, st);
+  const here = resolveStage(stageRulesFor(site, basis), { ...vals, pre: st.pre });
+  if (!here) return [];
+
+  let readings = [{ vals: {}, why: [] }];
+  for (const axis of AXES) {
+    const a = resolveSpec(specFor(site, axis, basis), st.pre);
+    const b = resolveSpec(specFor(site, axis, other), st.pre);
+    let options;
+    if (a === b) {
+      options = [{ value: vals[axis] }];
+    } else {
+      if (a?.kind !== 'derived' || b?.kind !== 'derived') return [];
+      const shape = (s) => JSON.stringify(s.steps.map((x) => [x.id, x.options.map((o) => o.value)]));
+      if (shape(a) !== shape(b)) return [];
+      const findings = stepCombinations(a.steps).filter(
+        (c) => resolveDerived(a, c)?.value === vals[axis]
+      );
+      const seen = new Map();
+      for (const f of findings) {
+        const got = resolveDerived(b, f);
+        if (got && !seen.has(got.value)) seen.set(got.value, got.rule.detail);
+      }
+      options = [...seen].map(([value, detail]) => ({ value, detail }));
+    }
+    readings = readings.flatMap((r) =>
+      options.map((o) => ({
+        vals: { ...r.vals, [axis]: o.value },
+        why: o.value === vals[axis] ? r.why : [...r.why, { axis, value: o.value, detail: o.detail }]
+      }))
+    );
+  }
+  return readings
+    .map((r) => ({
+      ...r,
+      basis: other,
+      stage: resolveStage(stageRulesFor(site, other), { ...r.vals, pre: st.pre })?.stage
+    }))
+    .filter((r) => r.stage && r.stage !== here.stage);
 }
 
 /** A blank answer sheet for a site. */

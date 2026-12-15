@@ -1,2 +1,5 @@
 ~$*
 .DS_Store
+
+# Source papers: local only, never published
+*.pdf

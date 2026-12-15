@@ -85,11 +85,13 @@ export default {
       }
     },
 
-    // N is asked as two short questions rather than one dense list, because the
-    // v9 criteria combine laterality/size/level with the new advanced-ENE rule.
+    // Stored as two findings because the v9 criteria combine laterality, size
+    // and level with the new advanced-ENE rule. Shown to the student as one list.
     N: {
       shared: {
         kind: 'derived',
+        help:
+          'The level landmark is the caudal border of the cricoid cartilage. Retropharyngeal nodes are N1 whether uni- or bilateral. Advanced ENE (extranodal extension) is new in Version 9 and is N3 on its own.',
         steps: [
           {
             id: 'extent',

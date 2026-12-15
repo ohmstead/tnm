@@ -4,20 +4,15 @@
 // question to show next and how to draw it.
 
 import { SITES, SITE_BY_ID, AJCC_REFERENCE } from './data/sites.js';
-import { survivalFor } from './data/survival.js';
+import { survivalFor, curveFor } from './data/survival.js';
 import {
-  resolveSpec,
-  resolveDerived,
   resolveStage,
-  describeCategory,
-  axisValues,
-  specFor,
   stageRulesFor,
   basesFor,
   basisIsMeaningful,
   formatTNM
 } from './engine.js';
-import { AXES, nextQuestion, withForced, axisValue } from './flow.js';
+import { AXES, nextQuestion, withForced, axisValue, crossBasis } from './flow.js';
 
 const app = document.getElementById('app');
 const tnmbar = document.getElementById('tnmbar');
@@ -69,14 +64,27 @@ function editionBadge(site) {
   return `<span class="badge ${v9 ? 'v9' : 'e8'}">AJCC v${site.edition.version}</span>`;
 }
 
-function optionsHTML(options) {
+/**
+ * Answer buttons. Category answers (T, N, M, grade) put the category itself in
+ * a left-hand column with its description beside it. A category that can be
+ * reached by more than one route lists every route.
+ */
+function optionsHTML(options, category) {
   return options
-    .map(
-      (o) => `<button class="opt" data-value="${esc(o.value)}">
+    .map((o) => {
+      const detail =
+        o.details?.length > 1
+          ? `<span class="od any"><span class="anyof">Any one of:</span>${o.details
+              .map((d) => `<span class="route">${esc(d)}</span>`)
+              .join('')}</span>`
+          : o.detail
+            ? `<span class="od">${esc(o.detail)}</span>`
+            : '';
+      return `<button class="opt${category ? ' cat' : ''}" data-value="${esc(o.value)}">
         <span class="ol">${esc(o.label)}</span>
-        ${o.detail ? `<span class="od">${esc(o.detail)}</span>` : ''}
-      </button>`
-    )
+        ${detail}
+      </button>`;
+    })
     .join('');
 }
 
@@ -100,48 +108,161 @@ function citationsHTML(site) {
   return html + `</div>`;
 }
 
-function survivalHTML(site, basis, stage) {
-  const s = survivalFor(site.id, basis);
+function survivalHTML(site, basis, pre, stage, T) {
+  const s = survivalFor(site.id, basis, pre);
   if (!s) return '';
-  const estimate = s.stages?.[stage];
-  let html = `<div class="card"><h3>Survival — stage ${esc(stage)}</h3>`;
-  // Several of these are wide multi-panel figures. Inside the card they scale
-  // down to ~310px on a phone, which is too small to read the axes, so the
-  // image links to itself at full resolution.
-  html += `<a class="survival-zoom" href="assets/survival/${esc(
-    s.key
-  )}.png" target="_blank" rel="noopener">
-      <img class="survival" alt="Survival curve by stage — ${esc(
+  const byT = s.by === 'T';
+  const c = curveFor(s, stage, T);
+  const what = byT ? c.code : `stage ${c.code}`;
+  const link = (l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.text)}</a>`;
+
+  let html = `<div class="card"><h3>Survival — ${byT ? '' : 'stage '}<span class="code">${esc(c.code)}</span></h3>`;
+
+  // Say which curve is theirs before showing the figure. Where the figure has
+  // none, say so, so nobody reads the nearest line as their own.
+  if (!c.label) {
+    html += `<p class="nocurve"><b>No curve for ${esc(what)} in this figure.</b> ${esc(c.gap)}${
+      c.link ? ` See instead: ${link(c.link)}.` : ''
+    }</p>`;
+  } else if (s.bundled) {
+    html += `<p class="why">Read the curve labelled <b>${esc(c.label)}</b>.${
+      c.link ? ` For the subdivided stage: ${link(c.link)}.` : ''
+    }</p>`;
+  }
+
+  if (s.bundled) {
+    // Inside the card a figure scales down to ~310px on a phone, too small to
+    // read the axes, so the image links to itself at full resolution.
+    html += `<a class="survival-zoom" href="assets/survival/${esc(
+      s.key
+    )}.png" target="_blank" rel="noopener">
+      <img class="survival" alt="${esc(s.endpoint)} curves — ${esc(
         s.figure
       )}" src="assets/survival/${esc(s.key)}.png" loading="lazy" decoding="async"
-        onerror="this.parentElement.remove();document.getElementById('sv-missing-${esc(
-          s.key
-        )}').hidden=false">
+        onerror="this.parentElement.hidden=true">
       <span class="survival-hint">Tap the figure to open it full size</span>
     </a>`;
-  html += `<p class="cite" id="sv-missing-${esc(s.key)}" hidden style="margin-top:10px">
-      <em>Figure not bundled. ${esc(s.figure)} — see the source below.</em></p>`;
-  if (estimate) {
-    html += `<p class="why" style="margin-top:10px"><b>${esc(estimate)}</b> for stage ${esc(
-      stage
-    )} (${esc(s.endpoint)}${s.cohort ? `; ${esc(s.cohort)}` : ''}).</p>`;
   } else {
-    html += `<p class="cite" style="margin-top:10px">Endpoint: ${esc(s.endpoint)}${
-      s.cohort ? ` — ${esc(s.cohort)}` : ''
-    }.</p>`;
+    html += `<p class="why">The figure is not reproduced here. ${esc(
+      s.figure
+    )}: <a href="${esc(s.url)}" target="_blank" rel="noopener">view it at the source</a>.</p>`;
   }
-  if (s.stagesNote) html += `<p class="cite">${esc(s.stagesNote)}</p>`;
+
+  const estimate = s.stages?.[stage];
+  if (estimate) html += `<p class="why"><b>${esc(estimate)}</b> for stage ${esc(stage)}.</p>`;
+  html += `<p class="cite">${esc(s.endpoint)} by ${byT ? 'T category' : 'stage'}${
+    s.edition ? `, staged with the <b>${esc(s.edition)}</b>` : ''
+  }. ${esc(s.cohort)}.</p>`;
   if (s.note) html += `<p class="cite">${esc(s.note)}</p>`;
-  if (s.pending) html += `<p class="cite"><em>${esc(s.pending)}</em></p>`;
-  html += `<p class="cite">${esc(s.citation)} — <a href="${esc(
+  if (estimate && s.stagesSource) html += `<p class="cite">Estimate: ${esc(s.stagesSource)}</p>`;
+  html += `<p class="cite">${esc(s.citation)} ${esc(s.figure)}. <a href="${esc(
     s.url
-  )}" target="_blank" rel="noopener">source figure</a></p>`;
+  )}" target="_blank" rel="noopener">Source</a>${
+    s.bundled && s.licence
+      ? `. Cropped from the original, <a href="${esc(
+          s.licence.url
+        )}" target="_blank" rel="noopener">${esc(s.licence.name)}</a>`
+      : ''
+  }.</p>`;
   return html + `</div>`;
 }
 
 const DISCLAIMER = `<p class="disclaimer"><b>Educational use only.</b> This tool is a study aid for
 learning AJCC staging rules. It is not a clinical decision support system and must not be used to
 stage a real patient. Always confirm against the current AJCC Cancer Staging Manual or protocol.</p>`;
+
+/* ------------------------------------------------------------------ *
+ * Feedback
+ *
+ * The site is static, so a message is handed to the student's own mail app,
+ * already addressed and filled in. Many phones and shared computers have no
+ * mail app set up, and a mailto: link then fails without a word, so the form
+ * also offers "Copy message" and shows the address.
+ * ------------------------------------------------------------------ */
+
+const FEEDBACK_EMAIL = 'headneck.tnm@gmail.com';
+
+const FEEDBACK_TYPES = [
+  'Staging error',
+  'Survival curve',
+  'Something is broken',
+  'Suggestion',
+  'Other'
+];
+
+/** The message, plus what is needed to reproduce the screen it came from. */
+function feedbackMessage(type, text, context) {
+  const lines = [text.trim(), '', '---', `Type: ${type}`];
+  if (context) {
+    lines.push(`Cancer: ${context.site}`, `Edition: ${context.edition}`, `Result: ${context.result}`);
+  }
+  lines.push(`Page: ${location.href}`);
+  return {
+    subject: `H&N Staging feedback: ${type}${context ? ` (${context.short})` : ''}`,
+    body: lines.join('\n')
+  };
+}
+
+function feedbackHTML() {
+  return `<button class="btn feedback" id="feedback" aria-expanded="false"
+      aria-controls="feedbackform">Send feedback</button>
+    <form class="card" id="feedbackform" hidden>
+      <h3>Feedback</h3>
+      <label class="fl" for="fbtype">Type</label>
+      <select class="fi" id="fbtype">${FEEDBACK_TYPES.map(
+        (t) => `<option>${esc(t)}</option>`
+      ).join('')}</select>
+      <label class="fl" for="fbtext">Message</label>
+      <textarea class="fi" id="fbtext" rows="5" required></textarea>
+      <p class="cite" id="fbnote">Do not include patient information. The page you are on is attached.</p>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Open in email</button>
+        <button class="btn" type="button" id="fbcopy">Copy message</button>
+      </div>
+      <p class="cite" id="fbstatus" role="status">Or write to
+        <a href="mailto:${FEEDBACK_EMAIL}">${FEEDBACK_EMAIL}</a>.</p>
+    </form>`;
+}
+
+function wireFeedback(context) {
+  const open = document.getElementById('feedback');
+  const form = document.getElementById('feedbackform');
+  const text = document.getElementById('fbtext');
+  const status = document.getElementById('fbstatus');
+  const message = () =>
+    feedbackMessage(document.getElementById('fbtype').value, text.value, context);
+
+  open.addEventListener('click', () => {
+    form.hidden = !form.hidden;
+    open.setAttribute('aria-expanded', String(!form.hidden));
+    if (!form.hidden) text.focus();
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!text.value.trim()) {
+      text.focus();
+      return;
+    }
+    const m = message();
+    location.href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(
+      m.subject
+    )}&body=${encodeURIComponent(m.body)}`;
+    status.textContent = `If no email opened, use "Copy message" and send it to ${FEEDBACK_EMAIL}.`;
+  });
+  document.getElementById('fbcopy').addEventListener('click', async () => {
+    if (!text.value.trim()) {
+      text.focus();
+      return;
+    }
+    const m = message();
+    try {
+      await navigator.clipboard.writeText(`To: ${FEEDBACK_EMAIL}\nSubject: ${m.subject}\n\n${m.body}`);
+      status.textContent = `Copied. Send it to ${FEEDBACK_EMAIL}.`;
+    } catch {
+      status.textContent = `Copying was blocked. Select your text and send it to ${FEEDBACK_EMAIL}.`;
+    }
+  });
+}
 
 /* ------------------------------------------------------------------ *
  * Screens
@@ -163,7 +284,9 @@ function renderPicker() {
         </button>`
       ).join('')}
     </div>
+    ${feedbackHTML()}
     ${DISCLAIMER}`;
+  wireFeedback(null);
 
   app.querySelectorAll('[data-site]').forEach((el) =>
     el.addEventListener('click', () => {
@@ -249,6 +372,8 @@ function renderQuestion(site, st, next) {
     help = next.step.help;
     options = next.step.options;
   }
+  // T, N and M always, plus grade: anything whose answer IS a category code.
+  const category = !isBasis && (next.kind === 'axis' || options.every((o) => o.label === o.value));
 
   // Chapters selected by a biomarker warn about it before the first answer.
   const firstStep = !Object.keys(st.pre).length && !st.basis && !axisValue(site, st, 'T');
@@ -262,7 +387,7 @@ function renderQuestion(site, st, next) {
     ${requiresHTML}
     <div class="prompt">${esc(prompt)}</div>
     ${help ? `<p class="help">${esc(help)}</p>` : ''}
-    <div class="opts" role="group">${optionsHTML(options)}</div>`;
+    <div class="opts" role="group">${optionsHTML(options, category)}</div>`;
 
   app.querySelectorAll('.opt').forEach((el) =>
     el.addEventListener('click', () => {
@@ -277,38 +402,37 @@ function renderQuestion(site, st, next) {
       }
       if (isPre) s.pre[next.q.id] = value;
       else if (isBasis) s.basis = value;
-      else s[next.axis][next.step.id] = value;
+      else s[next.axis] = { _: value };
       writeState(s);
     })
   );
 }
 
 /**
- * Re-resolve every axis under the OTHER staging basis, reusing the same raw
- * answers. This works for the 8th edition sites because their clinical and
- * pathological N specs ask identical questions (node laterality, size, ENE)
- * and only differ in how they map the answers to a category — which is exactly
- * the point worth showing a student. Returns null when the two bases ask
- * different questions (AJCC v9 HPV-associated oropharynx), because there the
- * answers are not comparable and inventing a comparison would mislead.
+ * Where the same findings would be staged differently on the other basis, show
+ * both, with the description that has to be true for the other reading.
  */
-function crossBasis(site, st, otherBasis) {
-  const vals = {};
-  for (const axis of AXES) {
-    const spec = resolveSpec(specFor(site, axis, otherBasis), st.pre);
-    if (!spec) return null;
-    if (spec.kind === 'direct') {
-      const v = st[axis]._;
-      if (!v || !axisValues(spec).includes(v)) return null;
-      vals[axis] = v;
-    } else {
-      const got = resolveDerived(spec, st[axis]);
-      if (!got) return null;
-      vals[axis] = got.value;
-    }
-  }
-  const res = resolveStage(stageRulesFor(site, otherBasis), { ...vals, pre: st.pre });
-  return res ? { res, vals } : null;
+function crossBasisHTML(site, st, basis, vals, stage) {
+  return crossBasis(site, st)
+    .map((alt) => {
+      const here = { label: basis, stage, tnm: formatTNM(vals, basis) };
+      const there = { label: alt.basis, stage: alt.stage, tnm: formatTNM(alt.vals, alt.basis) };
+      const pair = basis === 'clinical' ? [here, there] : [there, here];
+      const prefix = alt.basis === 'clinical' ? 'c' : 'p';
+      return `<div class="cp">${pair
+        .map(
+          (b) => `<div class="cpbox"><div class="stagelabel">${esc(b.label)}</div>
+          <div class="stage">${esc(b.stage)}</div>
+          <div class="cite" style="margin:4px 0 0">${esc(b.tnm)}</div></div>`
+        )
+        .join('')}</div>
+        <div class="note"><b>The ${esc(alt.basis)} stage can differ here.</b> It is stage ${esc(
+          alt.stage
+        )} if the same nodes meet ${alt.why
+          .map((w) => `<b>${prefix}${esc(w.value)}</b>: ${esc(w.detail)}`)
+          .join(' ')} ${esc(site.basisNote || '')}</div>`;
+    })
+    .join('');
 }
 
 function renderResult(site, st) {
@@ -329,31 +453,7 @@ function renderResult(site, st) {
     return;
   }
 
-  // Where clinical and pathological can differ, compute both and show them
-  // side by side when they disagree — the c/p alignment question.
-  let cpHTML = '';
-  if (basisIsMeaningful(site) && basesFor(site).length === 2) {
-    const other = basis === 'clinical' ? 'pathological' : 'clinical';
-    const cross = crossBasis(site, st, other);
-    if (cross && cross.res.stage !== result.stage) {
-      const boxes = [
-        { label: 'Clinical', b: basis === 'clinical' ? basis : other },
-        { label: 'Pathological', b: basis === 'pathological' ? basis : other }
-      ].map(({ label, b }) => {
-        const isCurrent = b === basis;
-        const stage = isCurrent ? result.stage : cross.res.stage;
-        const tnm = formatTNM(isCurrent ? vals : cross.vals, b);
-        return `<div class="cpbox"><div class="stagelabel">${label}</div>
-          <div class="stage">${esc(stage)}</div>
-          <div class="cite" style="margin:4px 0 0">${esc(tnm)}</div></div>`;
-      });
-      cpHTML = `<div class="cp">${boxes.join('')}</div>
-        <div class="note"><b>Clinical and pathological stage differ here.</b>
-        The same findings give ${esc(formatTNM(vals, basis))} = stage ${esc(result.stage)} on one
-        basis and ${esc(formatTNM(cross.vals, other))} = stage ${esc(cross.res.stage)} on the other.
-        ${esc(site.basisNote || '')}</div>`;
-    }
-  }
+  const cpHTML = result ? crossBasisHTML(site, st, basis, vals, result.stage) : '';
 
   htitle.textContent = site.short;
 
@@ -389,7 +489,7 @@ function renderResult(site, st) {
     ${cpHTML}
     ${site.stageGroupCaveat ? `<div class="note"><b>Check this stage label.</b> ${esc(site.stageGroupCaveat)}</div>` : ''}
 
-    ${result ? survivalHTML(site, basis, result.stage) : ''}
+    ${survivalHTML(site, basis, st.pre, result?.stage, vals.T)}
 
     ${
       site.notes?.length
@@ -404,7 +504,15 @@ function renderResult(site, st) {
       <button class="btn primary" id="again">Stage another</button>
       <button class="btn" id="restart">Change site</button>
     </div>
+    ${feedbackHTML()}
     ${DISCLAIMER}`;
+
+  wireFeedback({
+    site: site.name,
+    short: site.short,
+    edition: site.edition.label,
+    result: `${formatTNM(vals, basis)}${result ? `, stage ${result.stage}` : ''}`
+  });
 
   document
     .getElementById('again')

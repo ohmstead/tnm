@@ -1,6 +1,6 @@
 // Thyroid carcinoma — AJCC 8th edition (chapters 73 and 74).
 //
-// Still 8th edition as of August 2026 (AJCC Current Staging System 2026 table:
+// Still 8th edition as of December 2026 (AJCC Current Staging System 2026 table:
 // ch. 73 Thyroid Differentiated & Anaplastic, ch. 74 Thyroid Medullary, both
 // edition 8).
 //

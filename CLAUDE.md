@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Static, mobile-first web app for learning AJCC head & neck cancer staging.
-Students pick a site, answer a few radio questions, and get the prognostic stage
+Students pick a site, choose T, N and M from lists of described categories, and get the prognostic stage
 with the rule and citations behind it. **Educational use only — not for clinical
 practice.** That disclaimer appears on the landing screen and every result
 screen; do not remove it.
@@ -30,6 +30,7 @@ CI runs both and blocks deployment on failure, including a check that
 | `data/survival.js` | Survival figure references, endpoints, published estimates. |
 | `test/selftest.js` | The exhaustive audit. |
 | `REVIEW.md` | Generated. Never edit by hand. |
+| `README.md` | For the public, not for build notes. The audit checks its edition table and check date against `data/`. |
 
 ## Boundaries
 
@@ -42,6 +43,13 @@ CI runs both and blocks deployment on failure, including a check that
   break offline support).
 - **`REVIEW.md` is generated** from the same modules the app imports, so it can't
   drift. Regenerate it; don't edit it.
+
+## Hosting
+
+GitHub Pages at <https://ohmstead.github.io/tnm/>, deployed by
+`.github/workflows/deploy.yml` on every push to `main` once the audit passes.
+The whole repository is published, so anything committed is public, including
+files no page links to.
 
 ## Non-obvious decisions
 
@@ -57,15 +65,23 @@ regression.
 - **The clinical/pathological toggle is hidden where c and p are identical**
   (salivary v9, nasopharynx, thyroid, mucosal melanoma) — `basisIsMeaningful()`.
   Showing it would spend a tap on a distinction without a difference.
+- **Every T, N and M question is one list of categories with descriptions**, in
+  ascending order, never a chain of sub-questions (size, then ENE, ...). Students
+  learn what upstages a tumour by seeing the categories side by side. Composite
+  criteria are still stored decomposed (`kind: 'derived'`) because the audit and
+  the c/p comparison need the findings; `categoryOptions()` turns them into the
+  list. Do not bring the step-by-step questions back.
+- **Answers are stored as the category** (`N._=N2b`). Links shared before
+  December 2026 carry findings (`N.nodes=...`) and must keep resolving.
 - **`forces` on a category** skips downstream questions: Tis forces N0/M0 because
   carcinoma in situ cannot metastasise and AJCC stages no such combination.
 - **`autofill()`** answers any question with exactly one option (unknown primary
   has only T0).
 - **Pathological M0 renders as `cM0`** — AJCC defines no pM0 category.
-- **The c/p comparison re-resolves the same raw answers under the other basis.**
-  It deliberately returns null when the two bases ask different questions (v9
-  HPV oropharynx), because there the answers aren't comparable and a comparison
-  would mislead.
+- **The c/p comparison works backwards from the chosen category.** `crossBasis()`
+  takes every set of findings behind it, reads each on the other basis, and shows
+  those that change the stage. It returns nothing where the two bases use
+  different findings (v9 HPV oropharynx), because a comparison would mislead.
 - **Soft tissue sarcoma has no prognostic stage, on purpose.** AJCC publishes
   no stage groupings for chapter 40; the site sets `noStageGroups` to the
   explanation, keeps `stageGroups: { shared: [] }`, and the result screen shows
@@ -94,7 +110,23 @@ correction (no upper DOI bound), so ≤2 cm with DOI >10 mm is **T2**, not T3.
 
 ## Survival figures
 
-Not bundled — published KM figures are copyrighted and nothing here
-redistributes one. The app renders a citation card when
-`assets/survival/<key>.png` is absent, so it works with that directory empty.
-`REVIEW.md` lists the exact paper, figure, and expected filename per site.
+`data/survival.js` accounts for every reachable stage: it has a curve, or a
+stated reason it has none. The audit enforces this, so a student is never shown a
+figure that silently lacks their stage.
+
+- Bundle (`bundled: true`) only figures whose licence allows cropping (CC BY,
+  CC BY-NC). For the rest, including CC BY-ND, link to the source. The four
+  *Lancet Oncology* and JAMA-family figures were added by the owner's decision.
+- Check the edition, the endpoint and the numbers at risk against the paper.
+  Multi-panel figures often put the 7th edition first.
+- Look at the crop before shipping it: numbers at risk cut at the edge and
+  colours merged by PNG compression have both happened.
+- Papers (`*.pdf`) are git-ignored. Never commit one: the whole repository is
+  published.
+- Never wire up `assets/survival/unverified-oral-cavity.png`. Its source is
+  unknown.
+
+## Feedback
+
+`FEEDBACK_EMAIL` in `app.js`. The site has no server, so the form opens a
+pre-filled email and offers a copy button for devices with no mail app.
